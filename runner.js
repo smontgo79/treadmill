@@ -16,6 +16,8 @@ export const defaultConfig = () => ({
   maxSpeedKmh: 20,
   rampKmhPerS: 1.0,
   tickS: 1.0,
+  dataWarnS: 0,   // alarm if the console sends no data for this long (0 = off)
+  dataAbortS: 0,  // give up and stop if silent this long (0 = off)
   speedFactor: 1.0, // console speed = plan speed x factor, to offset a belt that runs slow
 });
 
@@ -46,7 +48,11 @@ export class Runner {
     this.stopFlag = false;
     this.pausedFlag = false;
     this.telemetry = {};
+    this.lastData = this.clock();
+    this.dataAlarm = false;
+    this.onAlarm = null; // (text) => void, called each tick while the console is silent
     tm.onTelemetry = (d) => {
+      this.lastData = this.clock();
       this.telemetry = { ...this.telemetry, ...d };
     };
   }
@@ -115,8 +121,10 @@ export class Runner {
       this.notes.push(
         `app was frozen for ${Math.round(gap)}s (phone locked or app in the background); no commands went out during that time`
       );
+      this.lastData = this.clock(); // data could not arrive while the app was frozen
     }
     if (this.stopFlag) throw new StopRequested();
+    this.checkData();
     if (this.pausedFlag) {
       const began2 = this.clock();
       this.state = State.PAUSED;
@@ -127,6 +135,25 @@ export class Runner {
       await this.waitForBelt();
       this.stepEnd += this.clock() - began2; // paused time does not count
       this.state = State.RUNNING;
+    }
+  }
+
+  // The console normally reports once a second. Silence means it has stopped responding.
+  checkData() {
+    const { dataWarnS, dataAbortS } = this.cfg;
+    if (!dataAbortS || this.state !== State.RUNNING) return;
+    const silent = this.clock() - this.lastData;
+    if (silent > dataAbortS) {
+      throw new TreadmillError(`the console stopped reporting data ${Math.round(silent)}s ago, so control is lost`);
+    }
+    if (dataWarnS && silent > dataWarnS) {
+      if (!this.dataAlarm) {
+        this.dataAlarm = true;
+        this.notes.push(`No data from the console for ${Math.round(silent)}s. It may have frozen. Be ready to press STOP on the console.`);
+      }
+      if (this.onAlarm) this.onAlarm("console silent");
+    } else {
+      this.dataAlarm = false;
     }
   }
 

@@ -21,6 +21,23 @@ const factor = () => 1 + corr / 100;
 let runner = null;
 let tm = null;
 let wakeLock = null;
+let audioCtx = null;
+let beeps = 0;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function primeAudio() { // must run inside a tap so the browser allows sound later
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume?.(); } catch (_) { /* no sound */ }
+}
+function beep() {
+  beeps++;
+  try {
+    if (!audioCtx) return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = 880; g.gain.value = 0.25;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.4);
+  } catch (_) { /* ignore */ }
+}
 let timer = null;
 
 try { plans = JSON.parse(localStorage.getItem(STORE) || "[]"); } catch (_) { plans = []; }
@@ -133,7 +150,8 @@ function preview(i) {
 }
 
 async function start(demo) {
-  const cfg = { ...defaultConfig(), maxSpeedKmh: maxSpeed, speedFactor: factor() };
+  primeAudio();
+  const cfg = { ...defaultConfig(), maxSpeedKmh: maxSpeed, speedFactor: factor(), dataWarnS: demo ? 0 : 5, dataAbortS: demo ? 0 : 20 };
   const notes = [];
   try {
     if (demo) {
@@ -149,7 +167,18 @@ async function start(demo) {
     notice(`Could not connect: ${err.message}. Check the console is awake (press any key), then try again.`, true);
     return;
   }
+  if (!demo) {
+    // A console that still holds a previous session sends data while idle. That state ended in a freeze before.
+    notice("Checking the console...");
+    await wait(2500);
+    notice("");
+    if (tm.last.t && (tm.last.elapsed_s || 0) > 0) {
+      const go = await askDirty(tm.last.elapsed_s);
+      if (!go) { await tm.disconnect(); home(); return; }
+    }
+  }
   runner = new Runner(tm, cfg, demo ? fastClock() : undefined);
+  runner.onAlarm = beep;
   if (!demo) {
     tm.onNote = (n) => { if (!runner.notes.includes(n)) runner.notes.push(n); };
     tm.onDisconnect = () => {
@@ -168,6 +197,19 @@ async function start(demo) {
   render();
   await tm.disconnect();
   finished();
+}
+
+function askDirty(elapsed) {
+  app.innerHTML = `
+    <h2>Console still holds an old session</h2>
+    <div class="note alert">The console is reporting a workout timer of ${fmt(elapsed)} before anything has started. A run that began like this froze the console after 46 seconds.</div>
+    <p>Switch the treadmill off at the power switch, wait 10 seconds, switch it on, then connect again.</p>
+    <button class="primary" id="dis">Disconnect</button>
+    <p><button class="link" id="any">Start anyway</button></p>`;
+  return new Promise((resolve) => {
+    $("#dis").onclick = () => resolve(false);
+    $("#any").onclick = () => resolve(true);
+  });
 }
 
 function fastClock() {
@@ -211,7 +253,7 @@ function render() {
   $("#clock").textContent = `${fmt(s.elapsedS)} / ${fmt(s.totalS)}`;
   $("#bar").style.width = `${s.totalS ? Math.min(100, (s.elapsedS / s.totalS) * 100) : 0}%`;
   $("#belt").textContent = t.speed_kmh !== undefined ? `Belt ${t.speed_kmh.toFixed(1)} km/h, incline ${(t.incline_pct ?? 0).toFixed(1)}%` : "";
-  $("#msgs").innerHTML = s.notes.map((n) => `<div class="note${/BELT MAY STILL|disconnected/.test(n) ? " alert" : ""}">${esc(n)}</div>`).join("");
+  $("#msgs").innerHTML = s.notes.map((n) => `<div class="note${/BELT MAY STILL|disconnected|No data|stopped reporting/.test(n) ? " alert" : ""}">${esc(n)}</div>`).join("");
 }
 
 function finished() {
@@ -224,6 +266,7 @@ function finished() {
     ${stuck ? `<div class="note alert">THE BELT MAY STILL BE RUNNING. Press STOP on the console or pull the safety key now.</div>` : ""}
     ${s.notes.map((n) => `<div class="note">${esc(n)}</div>`).join("")}
     <p class="muted">${fmt(s.elapsedS)} of ${fmt(s.totalS)} completed.</p>
+    ${bad && /stopped reporting|no reply/.test(s.error) ? `<div class="note alert">The console stopped responding. Press STOP on the console. Before the next run, switch the treadmill off at the power switch for 10 seconds.</div>` : ""}
     <p class="muted">If the console shows LUBE, press any key to clear it before the next run.</p>
     <details><summary>Diagnostic log</summary>
       <textarea id="log" readonly rows="10" style="width:100%;font:11px monospace"></textarea>
@@ -255,5 +298,5 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && runner && [State.RUNNING, State.PAUSED].includes(runner.state)) keepAwake();
 });
 
-window.__tb = { get runner() { return runner; }, get plans() { return plans; } }; // for tests
+window.__tb = { get runner() { return runner; }, get plans() { return plans; }, get beeps() { return beeps; } }; // for tests
 home();
