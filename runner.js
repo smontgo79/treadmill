@@ -16,6 +16,7 @@ export const defaultConfig = () => ({
   maxSpeedKmh: 20,
   rampKmhPerS: 1.0,
   tickS: 1.0,
+  speedFactor: 1.0, // console speed = plan speed x factor, to offset a belt that runs slow
 });
 
 class StopRequested extends Error {}
@@ -39,6 +40,7 @@ export class Runner {
     this.stepEnd = 0;
     this.doneS = 0;
     this.targetSpeed = 0;
+    this.planSpeed = 0;
     this.targetIncline = 0;
     this.curSpeed = 0;
     this.stopFlag = false;
@@ -81,6 +83,7 @@ export class Runner {
       elapsedS: Math.round(elapsed * 10) / 10,
       totalS: plan ? plan.total_s ?? plan.steps.reduce((a, s) => a + s.duration_s, 0) : 0,
       targetSpeedKmh: this.targetSpeed,
+      planSpeedKmh: this.planSpeed,
       targetInclinePct: this.targetIncline,
       telemetry: this.telemetry,
       notes: this.notes,
@@ -96,11 +99,12 @@ export class Runner {
 
   clamped(step) {
     const { loS, hiS, loI, hiI } = this.limits();
-    const speed = Math.min(Math.max(step.speed_kmh, loS), hiS);
+    const want = Math.round(step.speed_kmh * this.cfg.speedFactor * 100) / 100;
+    const speed = Math.min(Math.max(want, loS), hiS);
     const incline = Math.min(Math.max(step.incline_pct, loI), hiI);
-    if (speed !== step.speed_kmh) this.notes.push(`${step.name}: speed ${step.speed_kmh} clamped to ${speed}`);
+    if (speed !== want) this.notes.push(`${step.name}: speed ${want} clamped to ${speed}`);
     if (incline !== step.incline_pct) this.notes.push(`${step.name}: incline ${step.incline_pct} clamped to ${incline}`);
-    return { ...step, speed_kmh: speed, incline_pct: incline };
+    return { ...step, plan_speed_kmh: step.speed_kmh, speed_kmh: speed, incline_pct: incline };
   }
 
   async tick(dt) {
@@ -174,6 +178,7 @@ export class Runner {
       for (this.idx = 0; this.idx < steps.length; this.idx++) {
         const step = steps[this.idx];
         this.targetSpeed = step.speed_kmh;
+        this.planSpeed = step.plan_speed_kmh;
         this.targetIncline = step.incline_pct;
         this.stepEnd = this.clock() + step.duration_s;
         const now = this.telemetry.incline_pct;

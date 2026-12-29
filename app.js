@@ -14,6 +14,10 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 let plans = [];
 let selected = null;
 let maxSpeed = Number(localStorage.getItem("tb-max") || 20);
+const DEFAULT_CORR = 2.0; // measured: belt runs about 2% slow under load
+const MAX_CORR = 5;       // a bigger error means a belt problem, not a calibration problem
+let corr = (() => { const v = parseFloat(localStorage.getItem("tb-corr")); return Number.isFinite(v) ? Math.min(MAX_CORR, Math.max(0, v)) : DEFAULT_CORR; })();
+const factor = () => 1 + corr / 100;
 let runner = null;
 let tm = null;
 let wakeLock = null;
@@ -63,6 +67,9 @@ function home() {
       <label>Max speed (km/h)
         <input id="max" type="number" min="1" max="20" step="0.5" value="${maxSpeed}"></label>
       <span class="muted">Steps above this are cut back to it.</span>
+      <label>Speed correction (%)
+        <input id="corr" type="number" min="0" max="${MAX_CORR}" step="0.1" value="${corr}"></label>
+      <span class="muted">The belt measured about 2% slower than the console under load. This raises the speed sent to the treadmill by this much so your real pace matches the plan. 0 turns it off.</span>
     </div>`;
   const list = $("#list");
   if (!plans.length) list.innerHTML = `<p class="muted">No workouts yet. On your laptop run <code>python -m bridge bundle</code>, then import the plans.json it creates.</p>`;
@@ -85,6 +92,11 @@ function home() {
       notice(`Import failed: ${err.message}`, true);
     }
   };
+  $("#corr").onchange = (e) => {
+    corr = Math.min(MAX_CORR, Math.max(0, Number(e.target.value) || 0));
+    localStorage.setItem("tb-corr", String(corr));
+    e.target.value = corr;
+  };
   $("#max").onchange = (e) => {
     maxSpeed = Math.min(20, Math.max(1, Number(e.target.value) || 20));
     localStorage.setItem("tb-max", String(maxSpeed));
@@ -98,12 +110,13 @@ function preview(i) {
     .map((s, n) => `<tr><td>${n + 1}</td><td>${esc(s.name)}</td><td>${fmt(s.duration_s)}</td><td>${s.speed_kmh.toFixed(1)}</td><td>${s.incline_pct.toFixed(1)}</td></tr>`)
     .join("");
   const warn = (selected.warnings || []).map((w) => `<div class="note">${esc(w)}</div>`).join("");
-  const over = selected.steps.some((s) => s.speed_kmh > maxSpeed);
+  const over = selected.steps.some((s) => s.speed_kmh * factor() > maxSpeed);
   app.innerHTML = `
     <button class="link" id="back">‹ Workouts</button>
     <h2>${esc(selected.name)}</h2>
     <p class="muted">${fmt(total(selected))} total</p>
     ${warn}
+    ${corr > 0 ? `<div class="note">Speed correction +${corr}%: the console will be set ${corr}% above the plan speeds shown here.</div>` : ""}
     ${over ? `<div class="note">Some steps are above your ${maxSpeed} km/h max and will be cut back.</div>` : ""}
     <div class="card"><table><tr><th>#</th><th>Step</th><th>Time</th><th>km/h</th><th>%</th></tr>${rows}</table></div>
     <div class="card">
@@ -120,7 +133,7 @@ function preview(i) {
 }
 
 async function start(demo) {
-  const cfg = { ...defaultConfig(), maxSpeedKmh: maxSpeed };
+  const cfg = { ...defaultConfig(), maxSpeedKmh: maxSpeed, speedFactor: factor() };
   const notes = [];
   try {
     if (demo) {
@@ -168,7 +181,7 @@ function running() {
   app.innerHTML = `
     <div class="card">
       <div class="muted" id="plan"></div>
-      <div class="big" id="speed">0.0</div><div class="muted">km/h target</div>
+      <div class="big" id="speed">0.0</div><div class="muted" id="speedlbl">km/h target</div>
       <div class="grid" style="margin-top:8px">
         <div><div class="big" style="font-size:1.8rem" id="incl">0.0</div><div class="muted">% incline</div></div>
         <div><div class="big" style="font-size:1.8rem" id="left">0:00</div><div class="muted">left in step</div></div>
@@ -190,7 +203,8 @@ function render() {
   const s = runner.status();
   const t = s.telemetry || {};
   $("#plan").textContent = `${s.plan} · ${s.state}`;
-  $("#speed").textContent = s.targetSpeedKmh.toFixed(1);
+  $("#speed").textContent = s.planSpeedKmh.toFixed(1);
+  $("#speedlbl").textContent = Math.abs(s.targetSpeedKmh - s.planSpeedKmh) > 0.005 ? `km/h plan (console ${s.targetSpeedKmh.toFixed(2)})` : "km/h target";
   $("#incl").textContent = s.targetInclinePct.toFixed(1);
   $("#left").textContent = s.stepRemainingS === null ? "-" : fmt(s.stepRemainingS);
   $("#step").textContent = s.stepName ? `Step ${Math.min(s.stepIndex + 1, s.stepCount)}/${s.stepCount}: ${s.stepName}` : "";
