@@ -138,6 +138,7 @@ async function start(demo) {
   }
   runner = new Runner(tm, cfg, demo ? fastClock() : undefined);
   if (!demo) {
+    tm.onNote = (n) => { if (!runner.notes.includes(n)) runner.notes.push(n); };
     tm.onDisconnect = () => {
       if (runner && [State.RUNNING, State.PAUSED, State.COUNTDOWN].includes(runner.state)) {
         runner.notes.push("Bluetooth disconnected. The belt may keep running. Press STOP on the console.");
@@ -210,7 +211,16 @@ function finished() {
     ${s.notes.map((n) => `<div class="note">${esc(n)}</div>`).join("")}
     <p class="muted">${fmt(s.elapsedS)} of ${fmt(s.totalS)} completed.</p>
     <p class="muted">If the console shows LUBE, press any key to clear it before the next run.</p>
-    <button class="primary" id="done">Done</button>`;
+    <details><summary>Diagnostic log</summary>
+      <textarea id="log" readonly rows="10" style="width:100%;font:11px monospace"></textarea>
+      <button id="copy">Copy log</button></details>
+    <p><button class="primary" id="done">Done</button></p>`;
+  const logText = (tm && tm.logText ? tm.logText() : "(no log in demo mode)") + "\n--\n" + s.notes.join("\n");
+  $("#log").value = logText;
+  $("#copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(logText); $("#copy").textContent = "Copied"; }
+    catch (_) { $("#log").select(); $("#copy").textContent = "Press and hold the text, then Copy"; }
+  };
   $("#done").onclick = home;
 }
 
