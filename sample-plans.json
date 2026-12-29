@@ -1,0 +1,171 @@
+{
+ "format": "treadmill-bridge-plans",
+ "version": 1,
+ "generated": "2026-12-09T00:24:51+00:00",
+ "plans": [
+  {
+   "id": "intervals",
+   "name": "4x2min Intervals",
+   "steps": [
+    {
+     "name": "Warm up",
+     "duration_s": 300.0,
+     "speed_kmh": 10.0,
+     "incline_pct": 1.0,
+     "note": "easy, incline 1"
+    },
+    {
+     "name": "Interval",
+     "duration_s": 120.0,
+     "speed_kmh": 12.49,
+     "incline_pct": 1.0,
+     "note": ""
+    },
+    {
+     "name": "Recovery",
+     "duration_s": 90.0,
+     "speed_kmh": 7.0,
+     "incline_pct": 1.0,
+     "note": ""
+    },
+    {
+     "name": "Interval",
+     "duration_s": 120.0,
+     "speed_kmh": 12.49,
+     "incline_pct": 1.0,
+     "note": ""
+    },
+    {
+     "name": "Recovery",
+     "duration_s": 90.0,
+     "speed_kmh": 7.0,
+     "incline_pct": 1.0,
+     "note": ""
+    },
+    {
+     "name": "Interval",
+     "duration_s": 120.0,
+     "speed_kmh": 12.49,
+     "incline_pct": 1.0,
+     "note": ""
+    },
+    {
+     "name": "Recovery",
+     "duration_s": 90.0,
+     "speed_kmh": 7.0,
+     "incline_pct": 1.0,
+     "note": ""
+    },
+    {
+     "name": "Interval",
+     "duration_s": 120.0,
+     "speed_kmh": 12.49,
+     "incline_pct": 1.0,
+     "note": ""
+    },
+    {
+     "name": "Recovery",
+     "duration_s": 90.0,
+     "speed_kmh": 7.0,
+     "incline_pct": 1.0,
+     "note": ""
+    },
+    {
+     "name": "Cool down",
+     "duration_s": 512.8,
+     "speed_kmh": 7.02,
+     "incline_pct": 1.0,
+     "note": ""
+    }
+   ],
+   "warnings": [],
+   "total_s": 1652.8
+  },
+  {
+   "id": "smoke_test",
+   "name": "Smoke test (slow, 60 seconds)",
+   "steps": [
+    {
+     "name": "Warm up",
+     "duration_s": 30.0,
+     "speed_kmh": 3.6,
+     "incline_pct": 0.0,
+     "note": "incline 0"
+    },
+    {
+     "name": "Interval",
+     "duration_s": 30.0,
+     "speed_kmh": 4.5,
+     "incline_pct": 2.0,
+     "note": "incline 2"
+    }
+   ],
+   "warnings": [],
+   "total_s": 60.0
+  },
+  {
+   "id": "system_test_3min",
+   "name": "System test (3 min, speed and incline changes)",
+   "steps": [
+    {
+     "name": "Warm up",
+     "duration_s": 20.0,
+     "speed_kmh": 6.0,
+     "incline_pct": 0.0,
+     "note": "incline 0"
+    },
+    {
+     "name": "Interval",
+     "duration_s": 25.0,
+     "speed_kmh": 8.0,
+     "incline_pct": 2.0,
+     "note": "incline 2"
+    },
+    {
+     "name": "Interval",
+     "duration_s": 25.0,
+     "speed_kmh": 10.0,
+     "incline_pct": 4.0,
+     "note": "incline 4"
+    },
+    {
+     "name": "Recovery",
+     "duration_s": 20.0,
+     "speed_kmh": 7.0,
+     "incline_pct": 1.0,
+     "note": "incline 1"
+    },
+    {
+     "name": "Interval",
+     "duration_s": 25.0,
+     "speed_kmh": 11.0,
+     "incline_pct": 3.0,
+     "note": "incline 3"
+    },
+    {
+     "name": "Recovery",
+     "duration_s": 20.0,
+     "speed_kmh": 8.0,
+     "incline_pct": 0.0,
+     "note": "incline 0"
+    },
+    {
+     "name": "Interval",
+     "duration_s": 25.0,
+     "speed_kmh": 9.0,
+     "incline_pct": 5.0,
+     "note": "incline 5"
+    },
+    {
+     "name": "Cool down",
+     "duration_s": 20.0,
+     "speed_kmh": 6.0,
+     "incline_pct": 0.0,
+     "note": "incline 0"
+    }
+   ],
+   "warnings": [],
+   "total_s": 180.0
+  }
+ ]
+}
